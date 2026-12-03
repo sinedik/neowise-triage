@@ -8,7 +8,11 @@
     body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
     textarea { box-sizing: border-box; display: block; width: 100%; margin: .5rem 0; padding: .5rem; font: inherit; }
     button { padding: .4rem .8rem; font: inherit; }
-    pre { white-space: pre-wrap; }
+    pre { white-space: pre-wrap; margin: 0; padding: .5rem; background: #f4f4f4; border-radius: .25rem; }
+    #status { margin: 1rem 0 .5rem; }
+    .warn { color: #8a4b00; }
+    .error { color: #b00020; }
+    [hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -18,18 +22,76 @@
     <textarea id="message" rows="4"></textarea>
     <button type="submit">Разобрать заявку</button>
   </form>
-  <pre id="result" aria-live="polite"></pre>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="result" hidden>
+    <p>Тема: <strong id="topic"></strong></p>
+    <p>Черновик ответа (проверьте перед отправкой клиенту):</p>
+    <pre id="draft"></pre>
+  </section>
   <script type="module">
+    const TOPIC_LABELS = { delivery: "Доставка", pricing: "Цены и стоимость", other: "Другое" };
     const form = document.querySelector("form");
+    const button = form.querySelector("button");
+    const message = document.querySelector("#message");
+    const status = document.querySelector("#status");
     const result = document.querySelector("#result");
+    const topic = document.querySelector("#topic");
+    const draft = document.querySelector("#draft");
+
+    let lastRequest = 0;
+
+    function setStatus(text, kind = "") {
+      status.textContent = text;
+      status.className = kind;
+    }
+
+    function clearResult() {
+      result.hidden = true;
+      topic.textContent = "";
+      draft.textContent = "";
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      const requestId = ++lastRequest;
+      clearResult();
+
+      const text = message.value;
+      if (text.trim() === "") {
+        setStatus("Введите текст заявки.", "error");
+        return;
+      }
+
+      setStatus("Разбираем заявку…");
+      button.disabled = true;
+      let body = null;
+      try {
+        const reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        body = await reply.json();
+      } catch {
+        body = null;
+      } finally {
+        if (requestId === lastRequest) button.disabled = false;
+      }
+
+      // Устаревший ответ (пользователь уже отправил новую заявку) не показываем.
+      if (requestId !== lastRequest) return;
+
+      if (body?.status === "ready") {
+        topic.textContent = TOPIC_LABELS[body.topic] ?? body.topic;
+        draft.textContent = body.draft;
+        result.hidden = false;
+        setStatus("Готово.");
+      } else if (body?.status === "invalid_input") {
+        setStatus("Введите текст заявки.", "error");
+      } else {
+        // manual_review, ошибка сервера или сети: черновика нет, разбор вручную.
+        setStatus("Автоматический разбор не удался. Разберите заявку вручную.", "warn");
+      }
     });
   </script>
 </body>
