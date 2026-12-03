@@ -57,7 +57,7 @@ export function validateModelOutput(raw) {
   const { topic, draft } = data;
   if (typeof topic !== "string" || !TOPICS.has(topic)) return null;
   if (typeof draft !== "string" || draft.trim() === "") return null;
-  return { topic, draft: draft.trim() };
+  return { topic, draft };
 }
 
 // Вызов модели с жёстким лимитом: abort-сигнал для имитатора и гонка с таймером

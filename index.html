@@ -82,7 +82,7 @@
       if (requestId !== lastRequest) return;
 
       if (body?.status === "ready") {
-        topic.textContent = TOPIC_LABELS[body.topic] ?? body.topic;
+        topic.textContent = TOPIC_LABELS[body.topic] ? `${TOPIC_LABELS[body.topic]} (${body.topic})` : body.topic;
         draft.textContent = body.draft;
         result.hidden = false;
         setStatus("Готово.");

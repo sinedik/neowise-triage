@@ -28,8 +28,13 @@ test("ready: обычная заявка про доставку", async () => {
   const { code, body } = await post({ text: "Когда будет доставка?" });
   assert.equal(code, 200);
   assert.equal(body.status, "ready");
-  assert.equal(body.topic, "delivery");
-  assert.ok(body.draft.trim().length > 0);
+  assert.deepEqual(body, { status: "ready", topic: "delivery", draft: "Спасибо за обращение. Уточним детали заявки." });
+});
+
+test("ready: заявка без ключевых слов получает тему other", async () => {
+  const { body } = await post({ text: "Здравствуйте" });
+  assert.equal(body.status, "ready");
+  assert.equal(body.topic, "other");
 });
 
 test("ready: заявка про стоимость", async () => {
